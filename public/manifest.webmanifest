@@ -1,0 +1,24 @@
+{
+  "name": "3D 水球 Water Polo 3D",
+  "short_name": "3D水球",
+  "description": "可在手機與 PC 遊玩的 3D 水球——游泳帶球、伸手搶球、蓄力射門,計時賽誰進得多!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a1626",
+  "theme_color": "#0a1626",
+  "orientation": "landscape",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

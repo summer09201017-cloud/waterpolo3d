@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a1626" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A4%BD%3C/text%3E%3C/svg%3E" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>3D 水球 Water Polo 3D</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <canvas id="gameCanvas" aria-label="3D 水球遊戲畫面"></canvas>
+
+      <!-- 記分 HUD -->
+      <header class="scoreboard">
+        <div class="team home">
+          <span class="team-name" id="homeName">你(藍帽)</span>
+          <span class="team-score" id="homeScore">0</span>
+        </div>
+        <div class="mid">
+          <span id="timeLabel" class="time-label">2:00</span>
+          <span id="modeLabel" class="mode-label">對戰 AI</span>
+        </div>
+        <div class="team away">
+          <span class="team-score" id="awayScore">0</span>
+          <span class="team-name" id="awayName">阿福(白帽)</span>
+        </div>
+      </header>
+
+      <!-- 大力道條(中下方,由左到右亮起) -->
+      <div class="power-panel" id="powerPanel" hidden>
+        <span id="powerLabel">蓄力</span>
+        <div class="power-track"><div class="power-fill" id="powerFill"></div></div>
+      </div>
+
+      <!-- 操作提示 -->
+      <div class="controls-panel" id="controlsPanel" hidden>
+        <div id="controlsHint">WASD 游泳 ・ Shift 衝刺 ・ 空白鍵蓄力射門 ・ J 傳球 ・ K 搶球 ・ L 換人 ・ V 視角</div>
+      </div>
+
+      <div class="message-ribbon" id="statusMessage">選擇模式後開始比賽。</div>
+      <div class="commentary-bar" id="commentaryBar" hidden></div>
+      <div class="goal-flash" id="goalFlash" hidden>GOAL!</div>
+
+      <!-- 觸控 -->
+      <div class="touch-controls" id="touchControls">
+        <button id="touchPass" class="touch-action alt">傳球</button>
+        <button id="touchSteal" class="touch-action alt">搶球</button>
+        <button id="touchSwitch" class="touch-action alt">換人</button>
+        <button id="touchShoot" class="touch-action">射門!</button>
+      </div>
+
+      <div class="hud-buttons">
+        <button id="menuButton">選單</button>
+        <button id="audioButton">音效開啟</button>
+        <button id="cameraButton">視角</button>
+        <button id="fullscreenButton" title="全螢幕">⛶ 全螢幕</button>
+      </div>
+
+      <!-- 直向轉橫提示 -->
+      <div class="rotate-hint" id="rotateHint">
+        <div class="rotate-card">
+          <div class="rotate-icon">📱↻</div>
+          <p>請把裝置轉成<strong>橫向</strong>再玩,泳池才裝得下!</p>
+        </div>
+      </div>
+
+      <!-- 結算 -->
+      <div class="overlay-shell" id="matchOverlay">
+        <div class="overlay-card">
+          <p class="overlay-eyebrow" id="overlayEyebrow">比賽結束</p>
+          <h2 id="overlayTitle">—</h2>
+          <p id="overlayText">—</p>
+          <div class="overlay-actions">
+            <button id="overlayMenuButton">回選單</button>
+            <button id="overlayReplayButton">再來一場</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 主選單 -->
+      <div class="home-screen visible" id="homeScreen">
+        <div class="home-card">
+          <p class="home-eyebrow">WATER POLO 3D・水花之夜</p>
+          <h1>3D 水球</h1>
+          <p class="home-sub">游泳帶球、傳球、蓄力射門——水裡的足球,計時賽誰進得多!</p>
+
+          <div class="mode-grid" id="modeCardGrid">
+            <button class="mode-card selected" data-mode="vsai">
+              <strong>🤖 對戰 AI</strong><span>你(藍帽)對阿福(白帽)——計時賽,終場比分高的獲勝</span>
+            </button>
+            <button class="mode-card" data-mode="duel2p">
+              <strong>👥 雙人同機</strong><span>P1 藍帽(WASD)對 P2 白帽(方向鍵),同鍵盤 PK</span>
+            </button>
+          </div>
+
+          <div class="home-row">
+            <label for="teamSizeInput">每隊人數</label>
+            <input id="teamSizeInput" type="number" min="1" max="5" value="3" />
+            <label for="matchMinutesInput">賽時(分)</label>
+            <input id="matchMinutesInput" type="number" min="1" max="5" value="2" />
+            <label for="difficultySelect">難度</label>
+            <select id="difficultySelect">
+              <option value="kids">幼兒（超簡單）</option>
+              <option value="child">兒童（簡單）</option>
+              <option value="easy" selected>入門</option>
+              <option value="normal">標準</option>
+              <option value="hard">職業</option>
+            </select>
+            <label for="audioSelect">音效</label>
+            <select id="audioSelect">
+              <option value="on" selected>開啟</option>
+              <option value="off">靜音</option>
+            </select>
+          </div>
+
+          <p class="home-hint" id="modeHint">WASD 游泳(有慣性,像真的在水裡!)、Shift 衝刺打水、空白鍵按住蓄力放開射門(方向=面向)、J 傳球、K 伸手搶球、L 切換球員(紅圈)、V 視角。人數與賽時都可以自己調!</p>
+          <button class="start-button" id="startMatchButton">開始比賽</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+    <script>
+    try {
+      if (location.hostname.endsWith('netlify.app')) {
+        navigator.sendBeacon?.('https://hfpc-play-stats.summer09201017.workers.dev/api/ping?g=waterpolo3d');
+      }
+    } catch (_) {}
+    </script>
+  </body>
+</html>
