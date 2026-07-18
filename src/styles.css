@@ -65,7 +65,7 @@ body {
   background: rgba(10, 16, 30, 0.7); font-size: 14px; z-index: 20; text-align: center;
 }
 .commentary-bar {
-  position: fixed; left: 50%; top: 68px; transform: translateX(-50%);
+  position: fixed; left: 50%; top: 100px; /* 07-18:移到記分板下方 */ transform: translateX(-50%);
   max-width: min(86vw, 640px); padding: 8px 18px; border-radius: 999px;
   background: rgba(10, 14, 26, 0.85); border: 1px solid #7de08c;
   color: #f5f8ff; font-size: 17px; font-weight: 700; letter-spacing: 0.04em;
@@ -196,10 +196,13 @@ select option { background: #101a2e; color: #eef2f8; }
 @media (max-width: 720px) {
   .mode-grid { grid-template-columns: 1fr; }
   .controls-panel { display: none; }
-  .commentary-bar { top: 58px; font-size: 14px; }
+  .commentary-bar { top: 92px; font-size: 14px; }
   .team-score { font-size: 24px; }
   .power-panel { bottom: 128px; padding: 10px 14px; }
   .power-track { width: 40vw; height: 16px; }
   .touch-action { min-width: 84px; padding: 12px 14px; font-size: 16px; }
   .touch-action.alt { min-width: 66px; font-size: 13px; }
 }
+
+/* 防疫(07-18 批次):殼層面板 display:flex 會蓋過 UA 的 [hidden]{display:none} */
+[hidden] { display: none !important; }
