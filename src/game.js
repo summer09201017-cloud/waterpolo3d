@@ -6,6 +6,8 @@ import {
   WATER, SWIM, waterHeightAt, createWaterSurface, applyBuoyancy, applySwimMotion,
   SplashSystem, createLaneRope,
 } from "./water.js";
+// ★idle 生動(3d-figure-kit/idle-life.js 可搬資產):主角偶爾轉頭+微笑、前排觀眾舉手人浪
+import { animateIdleHead, animateCrowdCheer, EAR_SAFE_PHI } from "./idle-life.js";
 
 export const DIFFICULTY_LABELS = {
   kids: "幼兒",
@@ -408,6 +410,7 @@ export class WaterPoloGame {
       this.scene.add(stand);
     }
     this.buildCrowd();
+    this.buildCrowdFront();
   }
 
   // 觀眾臉部鐵則(07-11 使用者拍板,racket3d 範式):膚色頭+彩衣身+眼白/瞳孔+嘴,臉朝池子。
@@ -464,6 +467,117 @@ export class WaterPoloGame {
     if (torsos.instanceColor) torsos.instanceColor.needsUpdate = true;
     this.crowd = heads;
     this.scene.add(heads, torsos, eyesW, pupils, mouths);
+  }
+
+  // ★前排觀眾(idle 生動,3d-figure-kit 範式):兩側長邊看台第一層改放「個別人偶」
+  //   (torso+headGroup+雙臂+腿),每幀 animateCrowdCheer 舉手歡呼人浪+左右看;
+  //   後排 InstancedMesh 觀眾保留當靜態背景。相位=座號×0.9+對側偏移(決定性,禁 Math.random)。
+  //   耳前無髮鐵律:露髮者髮兩件式——①頭頂瓜皮帽(theta 0→0.32π,高於眉/眼/耳)
+  //   ②後腦半球用 EAR_SAFE_PHI(phi 1.06π~1.94π)——兩鬢與耳前露臉頰+耳朵,絕不用單片 wedge。
+  buildCrowdFront() {
+    this.crowdFigures = [];
+    const shirts = [0xe86a5a, 0x5aa1e8, 0xe8c95a, 0x7fd48a, 0xc98ae0, 0xf2f2f2];
+    const skins = [0xf2c89a, 0xe6b183, 0xd9a06f];
+    const hairs = [0x3a2a1c, 0x1f1a14, 0x5c4028, 0x6e6e6e];
+    const dark = new THREE.MeshBasicMaterial({ color: 0x1a1a1a });
+    const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const pants = new THREE.MeshStandardMaterial({ color: 0x2e3440, roughness: 1 });
+
+    const mkFan = (shirtC, skinC, hairC) => {
+      const rig = new THREE.Group();
+      const shirt = new THREE.MeshStandardMaterial({ color: shirtC, roughness: 1 });
+      const skin = new THREE.MeshStandardMaterial({ color: skinC, roughness: 0.9 });
+      const hair = new THREE.MeshStandardMaterial({ color: hairC, roughness: 0.95 });
+      // 腿+軀幹
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.1), pants);
+        leg.position.set(side * 0.07, 0.17, 0);
+        rig.add(leg);
+      }
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.17), shirt);
+      torso.position.y = 0.55;
+      rig.add(torso);
+      // ★補雙臂(pivot=肩、joint=肘;animateCrowdCheer 靠這兩個樞紐舉手)
+      const mkArm = (side) => {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.19, 0.72, 0);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.07), shirt);
+        upper.position.y = -0.1;
+        pivot.add(upper);
+        const joint = new THREE.Group();
+        joint.position.y = -0.2;
+        const fore = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.06), skin);
+        fore.position.y = -0.09;
+        joint.add(fore);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), skin);
+        hand.position.y = -0.19;
+        joint.add(hand);
+        pivot.add(joint);
+        rig.add(pivot);
+        return { pivot, joint };
+      };
+      const leftArm = mkArm(-1);
+      const rightArm = mkArm(1);
+      // 頭臉群組(樞紐=頭中心;左右看時整顆頭連臉連髮一起轉)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.92, 0);
+      rig.add(headGroup);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 12, 12), skin);
+      headGroup.add(head);
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), white);
+        eye.position.set(side * 0.055, 0.02, 0.125);
+        headGroup.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.014, 5, 5), dark);
+        pupil.position.set(side * 0.055, 0.02, 0.148);
+        headGroup.add(pupil);
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.013, 0.012), dark);
+        brow.position.set(side * 0.055, 0.075, 0.135);
+        brow.rotation.z = -side * 0.15;
+        headGroup.add(brow);
+        // 耳朵:獨立幾何、不被髮遮(耳前露臉頰)
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), skin);
+        ear.position.set(side * 0.15, 0, 0);
+        ear.scale.set(0.55, 1, 0.8);
+        headGroup.add(ear);
+      }
+      const smile = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 6, 12, Math.PI), dark);
+      smile.position.set(0, -0.05, 0.13);
+      smile.rotation.z = Math.PI;
+      headGroup.add(smile);
+      // 髮兩件式①:頭頂瓜皮帽(theta 0→0.32π,只蓋頭頂,高於眉/眼/耳)
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.163, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.32),
+        hair,
+      );
+      hairCap.position.y = 0.012;
+      headGroup.add(hairCap);
+      // 髮兩件式②:後腦半球用 EAR_SAFE_PHI(phi 1.06π~1.94π=只蓋耳後,前緣停在耳後)
+      const hairBack = new THREE.Mesh(
+        new THREE.SphereGeometry(0.163, 12, 8, EAR_SAFE_PHI.start, EAR_SAFE_PHI.end - EAR_SAFE_PHI.start, Math.PI * 0.2, Math.PI * 0.52),
+        hair,
+      );
+      hairBack.position.y = 0.012;
+      headGroup.add(hairBack);
+      return { rig, headGroup, leftArm, rightArm };
+    };
+
+    // 兩側長邊看台第一層前緣各 9 位(x 均勻;配色=座號取模,決定性)
+    const PER_SIDE = 9;
+    let seat = 0;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < PER_SIDE; k++) {
+        const fan = mkFan(shirts[seat % shirts.length], skins[seat % skins.length], hairs[seat % hairs.length]);
+        const x = -16 + (32 / (PER_SIDE - 1)) * k;
+        const rigY = 1.5; // 第一層看台頂面
+        fan.rig.position.set(x, rigY, side * (HALF_WID + 4.55));
+        fan.rig.rotation.y = side > 0 ? Math.PI : 0; // 臉朝池子
+        this.scene.add(fan.rig);
+        // 相位=座號×0.9+對側偏移(決定性)
+        this.crowdFigures.push({ fig: fan, phase: k * 0.9 + (side > 0 ? 1.7 : 0), rigY });
+        seat += 1;
+      }
+    }
   }
 
   // 蓄力瞄準線(07-11 拍板折衷版):按住射門時前方伸出箭頭虛線,左右微調方向
@@ -559,51 +673,60 @@ export class WaterPoloGame {
     const armR = mkArm(0.27);
 
     // 頭+臉(面向 +z;mesh.rotation.y=heading 控面向)
+    // ★idle 生動:頭+五官+泳帽整組收進 headGroup(樞紐=頭中心 y1.28,H(y)=y−1.28 → 群組前後
+    //   視覺零位移),轉頭時整顆頭連臉連帽一起轉。外層 g 仍管朝向(rotation.y=heading)、
+    //   內層 headGroup 只給 animateIdleHead「偶爾看一下」用。
+    const HEAD_Y = 1.28;
+    const H = (y) => y - HEAD_Y;
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, HEAD_Y, 0);
+    g.add(headGroup);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), skin);
-    head.position.y = 1.28;
-    g.add(head);
-    // 泳帽:半球罩住頭頂+兩側護耳片+下顎帶(裝束寫實鐵則;帽簷停眉上,不蓋眼)
+    head.position.y = H(1.28);
+    headGroup.add(head);
+    // 泳帽:半球罩住頭頂+兩側護耳片+下顎帶(裝束寫實鐵則;帽簷停眉上不蓋眼、
+    //   護耳片只貼耳位、耳前露臉頰=耳前無髮鐵律;泳帽下無露髮)
     const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.178, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), cap);
-    capDome.position.y = 1.3;
-    g.add(capDome);
+    capDome.position.y = H(1.3);
+    headGroup.add(capDome);
     for (const side of [-1, 1]) {
       const ear = new THREE.Mesh(new THREE.CircleGeometry(0.062, 10), cap);
-      ear.position.set(side * 0.172, 1.27, 0);
+      ear.position.set(side * 0.172, H(1.27), 0);
       ear.rotation.y = side * Math.PI / 2;
-      g.add(ear);
+      headGroup.add(ear);
       const earB = ear.clone();
       earB.rotation.y = -side * Math.PI / 2;
-      g.add(earB);
+      headGroup.add(earB);
     }
     const strap = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.014, 6, 16, Math.PI), cap);
-    strap.position.y = 1.26;
+    strap.position.y = H(1.26);
     strap.rotation.z = Math.PI;
-    g.add(strap);
+    headGroup.add(strap);
 
     const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), white);
-    eyeL.position.set(-0.062, 1.32, 0.135);
-    g.add(eyeL);
+    eyeL.position.set(-0.062, H(1.32), 0.135);
+    headGroup.add(eyeL);
     const eyeR = eyeL.clone();
     eyeR.position.x = 0.062;
-    g.add(eyeR);
+    headGroup.add(eyeR);
     const pupilL = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 8), dark);
-    pupilL.position.set(-0.062, 1.32, 0.165);
-    g.add(pupilL);
+    pupilL.position.set(-0.062, H(1.32), 0.165);
+    headGroup.add(pupilL);
     const pupilR = pupilL.clone();
     pupilR.position.x = 0.062;
-    g.add(pupilR);
+    headGroup.add(pupilR);
     const browL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.015, 0.014), dark);
-    browL.position.set(-0.062, 1.375, 0.15);
+    browL.position.set(-0.062, H(1.375), 0.15);
     browL.rotation.z = 0.16;
-    g.add(browL);
+    headGroup.add(browL);
     const browR = browL.clone();
     browR.position.x = 0.062;
     browR.rotation.z = -0.16;
-    g.add(browR);
+    headGroup.add(browR);
     const smile = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 8, 12, Math.PI), dark);
-    smile.position.set(0, 1.22, 0.15);
+    smile.position.set(0, H(1.22), 0.15);
     smile.rotation.z = Math.PI;
-    g.add(smile);
+    headGroup.add(smile);
 
     // 控制紅圈+持球圈(漂在水面上)
     const selRing = new THREE.Mesh(
@@ -621,7 +744,7 @@ export class WaterPoloGame {
     possRing.visible = false;
     g.add(possRing);
 
-    return { group: g, legL, legR, armL, armR, selRing, possRing };
+    return { group: g, legL, legR, armL, armR, selRing, possRing, headGroup, smile };
   }
 
   createTeams() {
@@ -660,6 +783,9 @@ export class WaterPoloGame {
       holdT: 0,
       animPhase: rand(0, 6),
       wakeT: rand(0, 0.4), // 游動尾波水花節流
+      // ★idle 生動:各角色轉頭相位/週期錯開(決定性,不整齊劃一)
+      glancePhase: roleIndex * 1.9 + (team === "home" ? 0 : 3.1),
+      glancePeriod: 5.2 + ((roleIndex + (team === "home" ? 0 : 1)) % 3) * 0.9,
     });
   }
 
@@ -1638,6 +1764,9 @@ export class WaterPoloGame {
     if (this.laneRopes) for (const rope of this.laneRopes) rope.update(this.time);
     if (this.splash) this.splash.update(dt, this.time);
 
+    // ★前排觀眾歡呼人浪(舉手放下+左右看+微踮,相位錯開此起彼落)
+    if (this.crowdFigures) animateCrowdCheer(this.crowdFigures, this.time);
+
     if (this.aimArrows) {
       for (const team of ["home", "away"]) {
         const arrow = this.aimArrows[team];
@@ -1690,6 +1819,21 @@ export class WaterPoloGame {
       const kick = Math.sin(p.animPhase * 2.4) * (0.25 + swimK * 0.4);
       vis.legL.rotation.x = kick;
       vis.legR.rotation.x = -kick;
+
+      // ★idle 生動:偶爾平滑轉頭看一下+微笑放大(各角色 phase/period 錯開);
+      //   出手/撲救/終場行禮時不搶戲——頭與笑弧平滑回正(lerp,不瞬跳)
+      const idleBusy = p.strokeT > 0 || (p.isGK && p.diveT > 0) || this.phase === "done";
+      if (!idleBusy) {
+        animateIdleHead(vis.headGroup, vis.smile, this.time, {
+          phase: p.glancePhase, period: p.glancePeriod,
+        });
+      } else if (vis.headGroup) {
+        vis.headGroup.rotation.y += (0 - vis.headGroup.rotation.y) * 0.15;
+        if (vis.smile) {
+          vis.smile.scale.x += (1 - vis.smile.scale.x) * 0.15;
+          vis.smile.scale.y += (1 - vis.smile.scale.y) * 0.15;
+        }
+      }
 
       // 守門員撲救:側倒+高舉雙臂+撐出水面
       if (p.diveT > 0 && p.isGK) {
